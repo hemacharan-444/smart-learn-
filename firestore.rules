@@ -449,7 +449,9 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /retentionSnapshots/{snapshotId} {
       allow get: if isSignedIn() && isValidId(snapshotId) && (
-        (resource == null && snapshotId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$')) ||
+        (resource == null &&
+          snapshotId.size() == request.auth.uid.size() + 11 &&
+          snapshotId[0:request.auth.uid.size() + 1] == request.auth.uid + '_') ||
         (resource != null && isOwner(existing().ownerId))
       );
       allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
@@ -457,7 +459,7 @@ service cloud.firestore {
         isValidId(snapshotId) &&
         isValidRetentionSnapshot(incoming()) &&
         incoming().id == snapshotId &&
-        snapshotId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        snapshotId == request.auth.uid + '_' + incoming().dateKey &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerified() &&
