@@ -1,0 +1,474 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Helpers
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && ownerId == request.auth.uid;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function ownsSubject(subjectId) {
+      return exists(/databases/$(database)/documents/subjects/$(subjectId)) &&
+        get(/databases/$(database)/documents/subjects/$(subjectId)).data.ownerId == request.auth.uid;
+    }
+
+    function ownsTopic(topicId) {
+      return exists(/databases/$(database)/documents/topics/$(topicId)) &&
+        get(/databases/$(database)/documents/topics/$(topicId)).data.ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'academicLevel',
+          'studyGoalMinutesPerDay', 'targetRetentionPercent', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'academicLevel',
+          'studyGoalMinutesPerDay', 'targetRetentionPercent', 'examDate',
+          'bio', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptionalString(data, 'photoURL', 500) &&
+        data.academicLevel in ['High School', 'Undergraduate', 'Postgraduate', 'Self-Learner', 'Professional'] &&
+        data.studyGoalMinutesPerDay is number && data.studyGoalMinutesPerDay >= 5 && data.studyGoalMinutesPerDay <= 720 &&
+        data.targetRetentionPercent is number && data.targetRetentionPercent >= 50 && data.targetRetentionPercent <= 100 &&
+        isOptionalString(data, 'examDate', 32) &&
+        isOptionalString(data, 'bio', 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'accentColor', 'targetMastery', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'code', 'description', 'accentColor',
+          'targetMastery', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        isOptionalString(data, 'code', 24) &&
+        isOptionalString(data, 'description', 400) &&
+        data.accentColor in ['blue', 'violet', 'indigo', 'cyan', 'slate'] &&
+        data.targetMastery is number && data.targetMastery >= 50 && data.targetMastery <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTopic(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'subjectId', 'subjectName', 'title', 'difficulty', 'status',
+          'lastStudiedAt', 'lastRevisedAt', 'studyDurationMinutes', 'revisionCount',
+          'quizAttemptsCount', 'retentionEstimate', 'riskCategory', 'stabilityDays',
+          'nextRevisionDueAt', 'retentionReason', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'subjectId', 'subjectName', 'title', 'notes', 'difficulty', 'status',
+          'lastStudiedAt', 'lastRevisedAt', 'studyDurationMinutes', 'revisionCount',
+          'lastQuizScore', 'averageQuizScore', 'quizAttemptsCount', 'retentionEstimate',
+          'riskCategory', 'stabilityDays', 'nextRevisionDueAt', 'retentionReason',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.subjectId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        isOptionalString(data, 'notes', 1200) &&
+        data.difficulty in ['easy', 'medium', 'hard'] &&
+        data.status in ['learning', 'reviewing', 'mastered'] &&
+        data.lastStudiedAt is string && data.lastStudiedAt.size() <= 40 &&
+        data.lastRevisedAt is string && data.lastRevisedAt.size() <= 40 &&
+        data.studyDurationMinutes is number && data.studyDurationMinutes >= 0 && data.studyDurationMinutes <= 100000 &&
+        data.revisionCount is number && data.revisionCount >= 0 && data.revisionCount <= 10000 &&
+        isOptionalNumber(data, 'lastQuizScore', 0, 100) &&
+        isOptionalNumber(data, 'averageQuizScore', 0, 100) &&
+        data.quizAttemptsCount is number && data.quizAttemptsCount >= 0 && data.quizAttemptsCount <= 10000 &&
+        data.retentionEstimate is number && data.retentionEstimate >= 0 && data.retentionEstimate <= 100 &&
+        data.riskCategory in ['High', 'Medium', 'Low'] &&
+        data.stabilityDays is number && data.stabilityDays >= 0.1 && data.stabilityDays <= 3650 &&
+        data.nextRevisionDueAt is string && data.nextRevisionDueAt.size() <= 40 &&
+        data.retentionReason is string && data.retentionReason.size() >= 1 && data.retentionReason.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudySession(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'subjectId', 'topicId', 'subjectName', 'topicTitle',
+          'sessionType', 'durationMinutes', 'confidenceRating', 'sessionDate', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'subjectId', 'topicId', 'subjectName', 'topicTitle',
+          'sessionType', 'durationMinutes', 'confidenceRating', 'notes', 'sessionDate', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.subjectId) &&
+        isValidId(data.topicId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        data.topicTitle is string && data.topicTitle.size() >= 1 && data.topicTitle.size() <= 160 &&
+        data.sessionType in ['study', 'revision', 'quiz'] &&
+        data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 720 &&
+        data.confidenceRating is number && data.confidenceRating >= 1 && data.confidenceRating <= 5 &&
+        isOptionalString(data, 'notes', 600) &&
+        data.sessionDate is string && data.sessionDate.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRevisionTask(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'subjectId', 'topicId', 'subjectName', 'topicTitle',
+          'dueDate', 'priority', 'reason', 'estimatedMinutes', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'subjectId', 'topicId', 'subjectName', 'topicTitle',
+          'dueDate', 'priority', 'reason', 'estimatedMinutes', 'status', 'completedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.subjectId) &&
+        isValidId(data.topicId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        data.topicTitle is string && data.topicTitle.size() >= 1 && data.topicTitle.size() <= 160 &&
+        data.dueDate is string && data.dueDate.size() <= 40 &&
+        data.priority in ['High', 'Medium', 'Low'] &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 360 &&
+        data.estimatedMinutes is number && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 240 &&
+        data.status in ['pending', 'completed', 'skipped'] &&
+        isOptionalString(data, 'completedAt', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'subjectId', 'topicId', 'subjectName', 'topicTitle',
+          'difficulty', 'totalQuestions', 'correctAnswers', 'scorePercent',
+          'questions', 'userAnswers', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'subjectId', 'topicId', 'subjectName', 'topicTitle',
+          'difficulty', 'totalQuestions', 'correctAnswers', 'scorePercent',
+          'questions', 'userAnswers', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.subjectId) &&
+        isValidId(data.topicId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        data.topicTitle is string && data.topicTitle.size() >= 1 && data.topicTitle.size() <= 160 &&
+        data.difficulty in ['easy', 'medium', 'hard'] &&
+        data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 15 &&
+        data.correctAnswers is number && data.correctAnswers >= 0 && data.correctAnswers <= data.totalQuestions &&
+        data.scorePercent is number && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+        data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 15 &&
+        data.questions[0] is map &&
+        data.userAnswers is list && data.userAnswers.size() == data.questions.size() &&
+        data.userAnswers[0] is int &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'rationale', 'actionType', 'priority',
+          'dismissed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'rationale', 'actionType', 'priority',
+          'targetTopicId', 'targetTopicTitle', 'dismissed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.rationale is string && data.rationale.size() >= 1 && data.rationale.size() <= 500 &&
+        data.actionType in ['revise', 'quiz', 'practice', 'schedule'] &&
+        data.priority in ['High', 'Medium', 'Low'] &&
+        isOptionalString(data, 'targetTopicId', 128) &&
+        isOptionalString(data, 'targetTopicTitle', 160) &&
+        data.dismissed is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRetentionSnapshot(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'dateKey', 'avgRetention', 'topicsReviewed',
+          'quizAvg', 'studyMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'dateKey', 'avgRetention', 'topicsReviewed',
+          'quizAvg', 'studyMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.avgRetention is number && data.avgRetention >= 0 && data.avgRetention <= 100 &&
+        data.topicsReviewed is number && data.topicsReviewed >= 0 && data.topicsReviewed <= 500 &&
+        data.quizAvg is number && data.quizAvg >= 0 && data.quizAvg <= 100 &&
+        data.studyMinutes is number && data.studyMinutes >= 0 && data.studyMinutes <= 1440 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Users (PII strictly owner-only)
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUser(incoming()) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'academicLevel', 'studyGoalMinutesPerDay',
+          'targetRetentionPercent', 'examDate', 'bio', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Subjects
+    // ---------------------------------------------------------
+    match /subjects/{subjectId} {
+      allow get: if isSignedIn() && isValidId(subjectId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(subjectId) &&
+        isValidSubject(incoming()) &&
+        incoming().id == subjectId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(subjectId) &&
+        isValidSubject(incoming()) &&
+        isOwner(existing().ownerId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'code', 'description', 'accentColor', 'targetMastery', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(subjectId) && isOwner(existing().ownerId);
+    }
+
+    // ---------------------------------------------------------
+    // Topics
+    // ---------------------------------------------------------
+    match /topics/{topicId} {
+      allow get: if isSignedIn() && isValidId(topicId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(topicId) &&
+        isValidTopic(incoming()) &&
+        incoming().id == topicId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsSubject(incoming().subjectId);
+      allow update: if isVerified() &&
+        isValidId(topicId) &&
+        isValidTopic(incoming()) &&
+        isOwner(existing().ownerId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().subjectId == existing().subjectId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'notes', 'difficulty', 'status', 'subjectName', 'updatedAt',
+            'retentionEstimate', 'riskCategory', 'stabilityDays', 'nextRevisionDueAt', 'retentionReason'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'lastStudiedAt', 'lastRevisedAt', 'studyDurationMinutes', 'revisionCount',
+            'lastQuizScore', 'averageQuizScore', 'quizAttemptsCount', 'status',
+            'retentionEstimate', 'riskCategory', 'stabilityDays', 'nextRevisionDueAt',
+            'retentionReason', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(topicId) && isOwner(existing().ownerId);
+    }
+
+    // ---------------------------------------------------------
+    // Study Sessions
+    // ---------------------------------------------------------
+    match /studySessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(sessionId) &&
+        isValidStudySession(incoming()) &&
+        incoming().id == sessionId &&
+        incoming().createdAt == request.time &&
+        ownsSubject(incoming().subjectId) &&
+        ownsTopic(incoming().topicId);
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(sessionId) && isOwner(existing().ownerId);
+    }
+
+    // ---------------------------------------------------------
+    // Revision Tasks (Terminal State Locking)
+    // ---------------------------------------------------------
+    match /revisionTasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(taskId) &&
+        isValidRevisionTask(incoming()) &&
+        incoming().id == taskId &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsSubject(incoming().subjectId) &&
+        ownsTopic(incoming().topicId);
+      allow update: if isVerified() &&
+        isValidId(taskId) &&
+        isValidRevisionTask(incoming()) &&
+        isOwner(existing().ownerId) &&
+        existing().status == 'pending' &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().subjectId == existing().subjectId &&
+        incoming().topicId == existing().topicId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['dueDate', 'priority', 'reason', 'estimatedMinutes', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(taskId) && isOwner(existing().ownerId);
+    }
+
+    // ---------------------------------------------------------
+    // Quiz Attempts (Immutable Evaluation Records)
+    // ---------------------------------------------------------
+    match /quizAttempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(attemptId) &&
+        isValidQuizAttempt(incoming()) &&
+        incoming().id == attemptId &&
+        incoming().createdAt == request.time &&
+        ownsSubject(incoming().subjectId) &&
+        ownsTopic(incoming().topicId);
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(attemptId) && isOwner(existing().ownerId);
+    }
+
+    // ---------------------------------------------------------
+    // AI Study Recommendations
+    // ---------------------------------------------------------
+    match /recommendations/{recId} {
+      allow get: if isSignedIn() && isValidId(recId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(recId) &&
+        isValidRecommendation(incoming()) &&
+        incoming().id == recId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(recId) &&
+        isValidRecommendation(incoming()) &&
+        isOwner(existing().ownerId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dismissed', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(recId) && isOwner(existing().ownerId);
+    }
+
+    // ---------------------------------------------------------
+    // Retention Snapshots
+    // ---------------------------------------------------------
+    match /retentionSnapshots/{snapshotId} {
+      allow get: if isSignedIn() && isValidId(snapshotId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(snapshotId) &&
+        isValidRetentionSnapshot(incoming()) &&
+        incoming().id == snapshotId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(snapshotId) &&
+        isValidRetentionSnapshot(incoming()) &&
+        isOwner(existing().ownerId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'avgRetention', 'topicsReviewed', 'quizAvg', 'studyMinutes', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(snapshotId) && isOwner(existing().ownerId);
+    }
+  }
+}

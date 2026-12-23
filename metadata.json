@@ -1,0 +1,6 @@
+{
+  "name": "Smart Learn",
+  "description": "AI-powered knowledge retention predictor, personalized revision planner, and adaptive quiz platform for students and self-learners.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile and learning preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "academicLevel": { "type": "string", "enum": ["High School", "Undergraduate", "Postgraduate", "Self-Learner", "Professional"] },
+        "studyGoalMinutesPerDay": { "type": "number" },
+        "targetRetentionPercent": { "type": "number" },
+        "examDate": { "type": "string", "maxLength": 32 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "academicLevel", "studyGoalMinutesPerDay", "targetRetentionPercent", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Academic subject owned by a student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "code": { "type": "string", "maxLength": 24 },
+        "description": { "type": "string", "maxLength": 400 },
+        "accentColor": { "type": "string", "enum": ["blue", "violet", "indigo", "cyan", "slate"] },
+        "targetMastery": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "accentColor", "targetMastery", "createdAt", "updatedAt"]
+    },
+    "Topic": {
+      "title": "Topic",
+      "description": "Studied topic with retention estimate, risk classification, and spaced-repetition metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 1200 },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "status": { "type": "string", "enum": ["learning", "reviewing", "mastered"] },
+        "lastStudiedAt": { "type": "string", "maxLength": 40 },
+        "lastRevisedAt": { "type": "string", "maxLength": 40 },
+        "studyDurationMinutes": { "type": "number" },
+        "revisionCount": { "type": "number" },
+        "lastQuizScore": { "type": "number" },
+        "averageQuizScore": { "type": "number" },
+        "quizAttemptsCount": { "type": "number" },
+        "retentionEstimate": { "type": "number" },
+        "riskCategory": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "stabilityDays": { "type": "number" },
+        "nextRevisionDueAt": { "type": "string", "maxLength": 40 },
+        "retentionReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "subjectId", "subjectName", "title", "difficulty", "status", "lastStudiedAt", "lastRevisedAt", "studyDurationMinutes", "revisionCount", "quizAttemptsCount", "retentionEstimate", "riskCategory", "stabilityDays", "nextRevisionDueAt", "retentionReason", "createdAt", "updatedAt"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Recorded study, revision, or quiz session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "topicTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "sessionType": { "type": "string", "enum": ["study", "revision", "quiz"] },
+        "durationMinutes": { "type": "number" },
+        "confidenceRating": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "sessionDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "subjectId", "topicId", "subjectName", "topicTitle", "sessionType", "durationMinutes", "confidenceRating", "sessionDate", "createdAt"]
+    },
+    "RevisionTask": {
+      "title": "RevisionTask",
+      "description": "Scheduled personalized revision task.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "topicTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "reason": { "type": "string", "maxLength": 360 },
+        "estimatedMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "completed", "skipped"] },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "subjectId", "topicId", "subjectName", "topicTitle", "dueDate", "priority", "reason", "estimatedMinutes", "status", "createdAt", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Completed AI-generated multiple-choice quiz attempt and evaluation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "topicTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "totalQuestions": { "type": "number" },
+        "correctAnswers": { "type": "number" },
+        "scorePercent": { "type": "number" },
+        "questions": { "type": "array" },
+        "userAnswers": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "subjectId", "topicId", "subjectName", "topicTitle", "difficulty", "totalQuestions", "correctAnswers", "scorePercent", "questions", "userAnswers", "createdAt"]
+    },
+    "Recommendation": {
+      "title": "Recommendation",
+      "description": "Personalized AI study recommendation generated from learner history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "rationale": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "actionType": { "type": "string", "enum": ["revise", "quiz", "practice", "schedule"] },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "targetTopicId": { "type": "string", "maxLength": 128 },
+        "targetTopicTitle": { "type": "string", "maxLength": 160 },
+        "dismissed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "rationale", "actionType", "priority", "dismissed", "createdAt", "updatedAt"]
+    },
+    "RetentionSnapshot": {
+      "title": "RetentionSnapshot",
+      "description": "Daily snapshot of student retention estimates for trend analytics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "avgRetention": { "type": "number" },
+        "topicsReviewed": { "type": "number" },
+        "quizAvg": { "type": "number" },
+        "studyMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "dateKey", "avgRetention", "topicsReviewed", "quizAvg", "studyMinutes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile documents accessible only by the owning student."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Student-owned academic subjects."
+    },
+    "/topics/{topicId}": {
+      "schema": { "$ref": "#/entities/Topic" },
+      "description": "Student-owned study topics with retention predictions and spaced-repetition state."
+    },
+    "/studySessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "Individual study, revision, and quiz session logs."
+    },
+    "/revisionTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/RevisionTask" },
+      "description": "Personalized scheduled revision tasks."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Immutable completed AI quiz attempts and evaluations."
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/Recommendation" },
+      "description": "Personalized AI study recommendations."
+    },
+    "/retentionSnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/RetentionSnapshot" },
+      "description": "Daily aggregate retention and performance snapshots."
+    }
+  }
+}
