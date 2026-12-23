@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, AlertCircle, Loader2, Copy, Check, ExternalLink } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import firebaseConfig from '../../firebase-applet-config.json';
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const {
@@ -49,6 +50,20 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     authErrorCode === 'auth/popup-blocked' ||
     authErrorCode === 'auth/internal-error' ||
     authErrorCode === 'auth/popup-closed-by-user';
+
+  const [copiedHost, setCopiedHost] = useState(false);
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const authSettingsUrl = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
+
+  const handleCopyHost = async () => {
+    try {
+      await navigator.clipboard.writeText(currentHost);
+      setCopiedHost(true);
+      window.setTimeout(() => setCopiedHost(false), 2000);
+    } catch {
+      setCopiedHost(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -103,12 +118,33 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             {authError && (
               <div className="mb-5 p-3.5 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-sm text-rose-800">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                <div className="space-y-1.5">
+                <div className="space-y-2 min-w-0">
                   <p className="leading-snug">{authError}</p>
                   {authErrorCode === 'auth/unauthorized-domain' && (
-                    <p className="text-xs text-rose-700">
-                      Current host: <span className="font-mono font-medium">{window.location.hostname}</span>
-                    </p>
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <code className="text-xs font-mono bg-white border border-rose-200 rounded px-2 py-1 text-rose-900">
+                          {currentHost}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={handleCopyHost}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-rose-800 hover:text-rose-950 underline underline-offset-2"
+                        >
+                          {copiedHost ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedHost ? 'Copied' : 'Copy domain'}
+                        </button>
+                      </div>
+                      <a
+                        href={authSettingsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-900 underline underline-offset-2"
+                      >
+                        Open Firebase Authorized Domains
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
                   )}
                 </div>
               </div>
