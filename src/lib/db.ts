@@ -805,28 +805,42 @@ export async function upsertTodaySnapshot(
     topicsReviewed: number;
     quizAvg: number;
     studyMinutes: number;
-  }
+  },
+  alreadyExists?: boolean
 ): Promise<void> {
   const dateKey = getTodayDateKey();
-  const id = `${uid.slice(0, 40)}_${dateKey}`;
+  const id = `${uid.slice(0, 117)}_${dateKey}`;
   const path = `retentionSnapshots/${id}`;
   const ref = doc(db, 'retentionSnapshots', id);
 
-  try {
-    const existingSnap = await getDoc(ref);
-    const bounded = {
-      avgRetention: Math.max(0, Math.min(100, Math.round(metrics.avgRetention))),
-      topicsReviewed: Math.max(0, Math.min(500, Math.round(metrics.topicsReviewed))),
-      quizAvg: Math.max(0, Math.min(100, Math.round(metrics.quizAvg))),
-      studyMinutes: Math.max(0, Math.min(1440, Math.round(metrics.studyMinutes))),
-    };
+  const bounded = {
+    avgRetention: Math.max(0, Math.min(100, Math.round(metrics.avgRetention))),
+    topicsReviewed: Math.max(0, Math.min(500, Math.round(metrics.topicsReviewed))),
+    quizAvg: Math.max(0, Math.min(100, Math.round(metrics.quizAvg))),
+    studyMinutes: Math.max(0, Math.min(1440, Math.round(metrics.studyMinutes))),
+  };
 
-    if (existingSnap.exists()) {
+  let exists = alreadyExists;
+  if (exists === undefined) {
+    try {
+      const existingSnap = await getDoc(ref);
+      exists = existingSnap.exists();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+  }
+
+  if (exists) {
+    try {
       await updateDoc(ref, {
         ...bounded,
         updatedAt: serverTimestamp(),
       });
-    } else {
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  } else {
+    try {
       await setDoc(ref, {
         id,
         ownerId: uid,
@@ -835,9 +849,9 @@ export async function upsertTodaySnapshot(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 

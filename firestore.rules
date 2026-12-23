@@ -448,12 +448,16 @@ service cloud.firestore {
     // Retention Snapshots
     // ---------------------------------------------------------
     match /retentionSnapshots/{snapshotId} {
-      allow get: if isSignedIn() && isValidId(snapshotId) && isOwner(existing().ownerId);
+      allow get: if isSignedIn() && isValidId(snapshotId) && (
+        (resource == null && snapshotId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$')) ||
+        (resource != null && isOwner(existing().ownerId))
+      );
       allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
       allow create: if isVerified() &&
         isValidId(snapshotId) &&
         isValidRetentionSnapshot(incoming()) &&
         incoming().id == snapshotId &&
+        snapshotId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerified() &&

@@ -154,12 +154,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const todayRevCount = sess.filter(
           (s) => s.sessionDate === todayKey && s.sessionType === 'revision'
         ).length;
-        void upsertTodaySnapshot(uid, {
-          avgRetention: avgRet,
-          topicsReviewed: todayRevCount,
-          quizAvg: avgQuiz,
-          studyMinutes: todayMins,
-        }).catch((e) => console.warn('Snapshot sync skipped:', e));
+        const todaySnapshotId = `${uid.slice(0, 117)}_${todayKey}`;
+        const todaySnapshotExists = snaps.some((s) => s.id === todaySnapshotId);
+        void upsertTodaySnapshot(
+          uid,
+          {
+            avgRetention: avgRet,
+            topicsReviewed: todayRevCount,
+            quizAvg: avgQuiz,
+            studyMinutes: todayMins,
+          },
+          todaySnapshotExists
+        ).catch((e) => console.warn('Snapshot sync skipped:', e));
       }
     } catch (err) {
       setError(formatUserFriendlyDbError(err));
