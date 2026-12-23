@@ -20,6 +20,10 @@ const ai = new GoogleGenAI({
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+app.use((_req: Request, res: Response, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
 
 // Health check
 app.get('/api/health', (_req: Request, res: Response) => {

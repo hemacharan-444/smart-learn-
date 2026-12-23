@@ -4,8 +4,16 @@ import { ArrowLeft, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
-  const { firebaseUser, authReady, authLoading, authError, signInWithGoogle, clearAuthError } =
-    useAuth();
+  const {
+    firebaseUser,
+    authReady,
+    authLoading,
+    authError,
+    authErrorCode,
+    signInWithGoogle,
+    signInWithGoogleRedirect,
+    clearAuthError,
+  } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -28,6 +36,19 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       // Error surfaced via authError in context
     }
   };
+
+  const handleRedirectAuth = async () => {
+    try {
+      await signInWithGoogleRedirect();
+    } catch {
+      // Error surfaced via authError in context
+    }
+  };
+
+  const showRedirectFallback =
+    authErrorCode === 'auth/popup-blocked' ||
+    authErrorCode === 'auth/internal-error' ||
+    authErrorCode === 'auth/popup-closed-by-user';
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -82,7 +103,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             {authError && (
               <div className="mb-5 p-3.5 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-sm text-rose-800">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                <span>{authError}</span>
+                <div className="space-y-1.5">
+                  <p className="leading-snug">{authError}</p>
+                  {authErrorCode === 'auth/unauthorized-domain' && (
+                    <p className="text-xs text-rose-700">
+                      Current host: <span className="font-mono font-medium">{window.location.hostname}</span>
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 
@@ -115,6 +143,19 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 </svg>
               )}
               <span>{isRegister ? 'Register with Google' : 'Continue with Google'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRedirectAuth}
+              disabled={authLoading || !authReady}
+              className={`mt-3 w-full text-xs font-medium py-2 rounded-lg transition-colors ${
+                showRedirectFallback
+                  ? 'bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Having trouble with popups? Sign in with redirect
             </button>
 
             <div className="mt-6 pt-6 border-t border-slate-100 flex items-start gap-2.5 text-xs text-slate-500">
